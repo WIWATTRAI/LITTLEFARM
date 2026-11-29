@@ -182,6 +182,23 @@ module DormBIM
     end
   end
 
+  # คอมโพเนนต์เมช (เช่น ข้อต่อน้ำดีแบบสวม cw_fit_defs.json): {ชื่อ => {'pos' => [x,y,z,...] เมตร, 'idx' => [i,j,k,...]}}
+  # สร้าง/เขียนทับ definition ตามชื่อ ผิวไม่ใส่วัสดุ (รับวัสดุจากกลุ่มของ element) ขอบนุ่ม
+  def self.load_mesh_defs(model, defs)
+    n = 0
+    defs.each do |name, d|
+      cd = model.definitions[name] || model.definitions.add(name)
+      cd.entities.clear!
+      p = d['pos']
+      pm = Geom::PolygonMesh.new(p.size / 3, d['idx'].size / 3)
+      pts = (0...p.size / 3).map { |i| pm.add_point(Geom::Point3d.new(p[3 * i].m, p[3 * i + 1].m, p[3 * i + 2].m)) }
+      d['idx'].each_slice(3) { |a, b, c| pm.add_polygon(pts[a], pts[b], pts[c]) }
+      cd.entities.add_faces_from_mesh(pm, Geom::PolygonMesh::AUTO_SOFTEN | Geom::PolygonMesh::SMOOTH_SOFT_EDGES)
+      n += 1
+    end
+    n
+  end
+
   # กล่องตันหนึ่งชิ้น (กลุ่มย่อย) ช่วง [x0,x1]x[y0,y1]x[z0,z1] หน่วยเมตร
   def self.solid_box(ents, x0, y0, z0, x1, y1, z1, mat)
     g = ents.add_group

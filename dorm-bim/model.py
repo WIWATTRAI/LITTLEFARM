@@ -4032,9 +4032,9 @@ for f in (2, 3, 4, 5):
     lxs = [q[0] for q in lav['geom']['poly']]
     xwall = max(lxs)                                  # ผิวผนังชาร์ฟ SH1 ด้านห้องน้ำ
     oT = [xwall - 0.06, yw, zA - 0.058]
-    n3_fit(f'{P}-LAV-TRAP', 'PVC-P-TRAP-55', oT, [1, 0, 0], [0, 1, 0], 'พีแทรปโครเมียม LUZERN OS-009-30 ใต้อ่างล้างหน้า (หลังขาอ่าง) รูปทรงแทนด้วย', '30 ซม.')
-    elements[-1]['qty'].update(model='LUZERN OS-009-30 สีโครม', material='โครเมียม')      # วิวัฒน์ 24 พ.ย. 2569: ห้องน้ำหอพักใช้พีแทรปโครเมียม
-    elements[-1]['material'] = 'BIM-โครเมียม'
+    n3_fit(f'{P}-LAV-TRAP', 'PVC-P-TRAP-55', oT, [1, 0, 0], [0, 1, 0], 'พีแทรปสแตนเลส KASSA KS-ES1053-1 30 ซม. ใต้อ่างล้างหน้า (หลังขาอ่าง) รูปทรงแทนด้วย', '30 ซม.')
+    elements[-1]['qty'].update(model='KASSA KS-ES1053-1 สแตนเลส', material='สแตนเลส')      # วิวัฒน์ 29 พ.ย. 2569: พีแทรปสแตนเลส (เดิมโครเมียม LUZERN 24 พ.ย.)
+    elements[-1]['material'] = 'BIM-สแตนเลส'
     # สะดืออ่างสำเร็จรูป สแตนเลส แบบทั่วไปตามท้องตลาด (ผู้ใช้สั่ง 23 พ.ย. 2569) ใต้อ่างต่อท่อ 2"
     n3_chrome(f'{P}-LAV-WST', [oT[0] - 0.102, yw, FF + 0.55], [oT[0] - 0.102, yw, FF + 0.65], 0.040, 'สะดืออ่างล้างหน้าสำเร็จรูป สแตนเลส (แบบทั่วไปตามท้องตลาด) ต่อท่อ 2"',
               qty=dict(type='สะดืออ่างสแตนเลส', size='ต่อท่อ 2"'), mat='BIM-สแตนเลส')
@@ -4885,9 +4885,9 @@ f1_pipe('SD-F1G', p, pb, 80, 'ท่อน้ำทิ้งฟลอร์เ�
 def f1_lav_trap(tag, j, xa, yj, sx, xt, zb, zA, who):
     """พีแทรป + สะดืออ่าง + ท่อหางอ่าง + ข้องอ 90° หลังพีแทรป (ปากออกทิศ sx)"""
     oT = [xa + sx * 0.102, yj, zA - 0.058]
-    n3_fit(f'SD-F1G-LAV{tag}{j}-TRAP', 'PVC-P-TRAP-55', oT, [sx, 0, 0], [0, 1, 0], f'พีแทรปโครเมียม LUZERN OS-009-30 ใต้อ่างล้างหน้า{who} ตัวที่ {j} รูปทรงแทนด้วย', '30 ซม.')
-    elements[-1]['qty'].update(model='LUZERN OS-009-30 สีโครม', material='โครเมียม')  # วิวัฒน์ 24 พ.ย. 2569: อ่างชั้น 1 ใช้พีแทรปโครเมียม
-    elements[-1]['material'] = 'BIM-โครเมียม'
+    n3_fit(f'SD-F1G-LAV{tag}{j}-TRAP', 'PVC-P-TRAP-55', oT, [sx, 0, 0], [0, 1, 0], f'พีแทรปสแตนเลส KASSA KS-ES1053-1 30 ซม. ใต้อ่างล้างหน้า{who} ตัวที่ {j} รูปทรงแทนด้วย', '30 ซม.')
+    elements[-1]['qty'].update(model='KASSA KS-ES1053-1 สแตนเลส', material='สแตนเลส')  # วิวัฒน์ 29 พ.ย. 2569: พีแทรปสแตนเลส (เดิมโครเมียม LUZERN)
+    elements[-1]['material'] = 'BIM-สแตนเลส'
     n3_chrome(f'SD-F1G-LAV{tag}{j}-WST', [xa, yj, zb - 0.10], [xa, yj, zb], 0.040,
               f'สะดืออ่างล้างหน้าสำเร็จรูป สแตนเลส ต่อท่อ 2" ห้องน้ำ{who} ชั้น 1', qty=dict(type='สะดืออ่างสแตนเลส', size='ต่อท่อ 2"'), mat='BIM-สแตนเลส')
     pref = 'SD-F1G' if tag == 'M' else 'SD-F1GW'
@@ -5571,6 +5571,13 @@ if __name__ == '__main__':
         if 'component_mount' in e:
             e['component_mount']['back_y'] = round(GY['F'] - e['component_mount']['back_y'], 4)
             e['component_mount']['box_dir'] = -e['component_mount'].get('box_dir', 1)
+    # ข้อต่อน้ำดี PVC 13.5 แบบสวม แทนกล่อง (วิวัฒน์ 29 พ.ย. 2569): คอมโพเนนต์ใน cw_fit_defs.json วางด้วย e['fitting'] ตามทิศท่อที่ต่อ
+    import cw_fittings
+    CW_DEFS, CW_INFO = cw_fittings.convert(elements)
+    json.dump(CW_DEFS, open('cw_fit_defs.json', 'w'), ensure_ascii=False)
+    ASSUMPTIONS.append(f'ข้อต่อน้ำดี PVC ชั้น 13.5 (29 พ.ย. 2569): {sum(CW_INFO.values())} ตัว แสดงเป็นรูปข้อต่อแบบสวม {len(CW_DEFS)} แบบ (cw_fit_defs.json) '
+                       'วางตามทิศท่อที่ต่อจริง; ขนาดปากสวม/ความหนา/ความยาวเป็นค่าประมาณ (ปากลึก 0.6D+12 มม. หนา 0.09D ไม่น้อยกว่า 2.5 มม.) ไม่ใช่มิติจากแคตตาล็อก; '
+                       'กล่องเดิมยังอยู่ใน geom สำหรับโปรแกรมที่อ่านกล่อง; สามทางชุดแยกเข้าห้อง (TE0) 69 ตัวท่อออก 3 ทิศตั้งฉากกัน ของจริงต้องใช้สามทางตั้งฉาก หรือสามทาง+ข้องอ')
     GYM = {k: round(GY['F'] - v, 4) for k, v in GY.items()}
     model = dict(project='หอพักคนงาน 5 ชั้น อาคาร A (ชัยเสรี หนองแค)', units='m', axes='x=กริด1→10, y=กริดF(0)→A(15.5), z=ระดับ',
                  grid=dict(x={**{str(i + 1): v for i, v in enumerate(GX)}, '11': GX11}, y=GYM), levels=dict(FL=FL, roof_beam=ROOF_BEAM, ridge=RIDGE),
