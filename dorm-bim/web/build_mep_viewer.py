@@ -202,6 +202,12 @@ def zmid(g):
     return 0
 
 
+# ราคาจากฐานราคาใน boq/ (วิวัฒน์ 30 พ.ย. 2569: คลิกชิ้นงานแล้วแสดงราคาและที่มา)
+import price_db
+PRICE_ROWS, price_lookup, _pbyid = price_db.load()
+_pbyid.update({e['id']: e for e in EL})
+nprice = 0
+
 nfit = ninst = 0
 for e in MEP:
     L = layer_of(e)
@@ -209,7 +215,9 @@ for e in MEP:
     z = f['origin'][2] if f else zmid(e['geom'])
     ei = len(items)
     q = e.get('qty') or {}
-    items.append([e['id'], e['name'], L, floor_of(z), q.get('size') or q.get('model') or ''])
+    _pr, _par = price_lookup(e)
+    nprice += bool(_pr)
+    items.append([e['id'], e['name'], L, floor_of(z), q.get('size') or q.get('model') or '', _pr, _par or ''])
     if f:
         X = np.array(f['x'], float); Y = np.array(f['y'], float); Z = np.cross(X, Y)
         dinst[L][f['def']].append((aff(X, Y, Z, f['origin']), ei)); nfit += 1
@@ -250,7 +258,7 @@ for key, sysname, nm, col, cats in CTX:
     ctx[key] = dict(pos=np.array(pos, np.float32), idx=np.array(idx, np.uint32))
 
 B = lambda a: base64.b64encode(np.ascontiguousarray(a).tobytes()).decode()
-out = dict(sha=SHA, floors=FL, items=items,
+out = dict(sha=SHA, floors=FL, items=items, prices=PRICE_ROWS,
            layers=[dict(key=k, sys=s, name=n, color=c) for k, s, n, c in LAYERS],
            ctx=[dict(key=k, sys=s, name=n, color=c, pos=B(ctx[k]['pos']), idx=B(ctx[k]['idx'])) for k, s, n, c, _ in CTX],
            defs={dn: dict(pos=B(d['pos']), idx=B(d['idx'])) for dn, d in def_out.items()},
@@ -265,7 +273,7 @@ for L, (pos, idx, te) in meshes.items():
     out['mesh'].append(dict(layer=L, pos=B(np.array(pos, np.float32)), idx=B(np.array(idx, np.uint32)), te=B(np.array(te, np.uint32))))
 json.dump(out, open(OUT, 'w'), ensure_ascii=False, separators=(',', ':'))
 cnt = collections.Counter((it[2], it[3]) for it in items)
-print('items', len(items), 'fit', nfit, 'inst', ninst, 'ctx_bad', bad, 'size', os.path.getsize(OUT))
+print('priced', nprice, 'price rows', len(PRICE_ROWS)); print('items', len(items), 'fit', nfit, 'inst', ninst, 'ctx_bad', bad, 'size', os.path.getsize(OUT))
 print({k: sum(v for (l, f), v in cnt.items() if l == k) for k, *_ in LAYERS})
 print('prim', {(p['layer'], p['kind']): len(base64.b64decode(p['e'])) // 4 for p in out['prim']})
 print('mesh tris', {m['layer']: len(base64.b64decode(m['te'])) // 4 for m in out['mesh']})
