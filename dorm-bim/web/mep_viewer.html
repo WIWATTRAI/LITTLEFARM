@@ -108,7 +108,7 @@ h2 button{font:inherit;font-size:12px;font-weight:500;color:var(--accent);backgr
     <div id="load"><div id="lt">กำลังโหลดโมเดล…</div><div id="bar"><i></i></div></div>
     <div id="cutTip">คลิกที่จุดในโมเดลเพื่อวางระนาบตัด</div>
     <div id="info"><button class="x" aria-label="ปิด">×</button><div class="t"></div><dl></dl></div>
-    <div id="hint">ลากเพื่อหมุน · คลิกขวาลากเพื่อเลื่อน · ล้อเมาส์ซูม · คลิกชิ้นงานเพื่อดูข้อมูล · เมนูรูปตัดเพื่อดูภายใน</div>
+    <div id="hint">ลากเพื่อหมุน · คลิกขวาลากเพื่อเลื่อน · ล้อเมาส์ซูม · คลิกชิ้นงานเพื่อดูข้อมูล<br>คีย์บอร์ด: W A S D เดิน · Q / E ลง / ขึ้น · ลูกศร หันมุมมอง · กด Shift ค้าง = เร็วขึ้น</div>
   </main>
 </div>
 
@@ -343,6 +343,44 @@ new ResizeObserver(resize).observe(view); resize();
 $('#tog').onclick=()=>$('#side').classList.toggle('open');
 setView('iso'); apply(); updSec();
 $('#load').style.display='none';
-(function loop(){requestAnimationFrame(loop);if(controls.update()||need){need=false;renderer.render(scene,camera);}})();
+// ---------- บังคับด้วยคีย์บอร์ดแบบเกม ----------
+// ใช้ e.code (ตำแหน่งปุ่ม) จึงใช้ได้ทั้งคีย์บอร์ดภาษาไทยและอังกฤษ
+const keys=new Set();
+const KEYS=['KeyW','KeyA','KeyS','KeyD','KeyQ','KeyE','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','ShiftLeft','ShiftRight','PageUp','PageDown'];
+const typing=e=>{const t=e.target;return t&&(t.tagName==='INPUT'&&t.type!=='checkbox'&&t.type!=='range'||t.tagName==='SELECT'||t.tagName==='TEXTAREA');};
+addEventListener('keydown',e=>{ if(typing(e)||e.ctrlKey||e.metaKey||e.altKey) return; if(KEYS.includes(e.code)){keys.add(e.code); if(e.code.startsWith('Arrow')||e.code.startsWith('Page')) e.preventDefault(); if(document.activeElement&&document.activeElement.type==='range') document.activeElement.blur();}});
+addEventListener('keyup',e=>keys.delete(e.code));
+addEventListener('blur',()=>keys.clear());
+const _f=new THREE.Vector3(),_r=new THREE.Vector3(),_d=new THREE.Vector3(),_o=new THREE.Vector3(),Z=new THREE.Vector3(0,0,1);
+let tPrev=performance.now();
+function keyMove(dt){
+  if(!keys.size) return false;
+  const k=c=>keys.has(c);
+  const fast=(k('ShiftLeft')||k('ShiftRight'))?3:1;
+  const v=6*fast*dt;                    // ความเร็วเดิน 6 ม./วินาที (Shift = 18)
+  const turn=1.2*dt;                     // ความเร็วหมุน (เรเดียน/วินาที)
+  camera.getWorldDirection(_f); _f.z=0;
+  if(_f.lengthSq()<1e-6) _f.set(0,1,0).applyQuaternion(camera.quaternion).setZ(0);
+  _f.normalize(); _r.crossVectors(_f,Z).normalize();
+  _d.set(0,0,0);
+  if(k('KeyW')) _d.add(_f); if(k('KeyS')) _d.sub(_f);
+  if(k('KeyD')) _d.add(_r); if(k('KeyA')) _d.sub(_r);
+  if(k('KeyE')||k('PageUp')) _d.z+=1; if(k('KeyQ')||k('PageDown')) _d.z-=1;
+  let moved=false;
+  if(_d.lengthSq()>0){ _d.normalize().multiplyScalar(v); camera.position.add(_d); controls.target.add(_d); moved=true; }
+  // หมุนมุมมองรอบตัวกล้อง (เหมือนหันหน้าในเกม)
+  const yaw=(k('ArrowLeft')?1:0)-(k('ArrowRight')?1:0), pitch=(k('ArrowUp')?1:0)-(k('ArrowDown')?1:0);
+  if(yaw||pitch){
+    _o.subVectors(controls.target,camera.position);
+    if(yaw) _o.applyAxisAngle(Z,yaw*turn);
+    if(pitch){ const ax=_r.crossVectors(_o,Z).normalize(); const t=_o.clone().applyAxisAngle(ax,pitch*turn);
+      const el=Math.asin(t.z/t.length()); if(Math.abs(el)<1.45) _o.copy(t); }
+    controls.target.copy(camera.position).add(_o); moved=true;
+  }
+  return moved;
+}
+(function loop(){requestAnimationFrame(loop);const t=performance.now();const dt=Math.min((t-tPrev)/1000,0.1);tPrev=t;
+  const km=keyMove(dt);
+  if(controls.update()||need||km){need=false;renderer.render(scene,camera);}})();
 })();
 </script>
