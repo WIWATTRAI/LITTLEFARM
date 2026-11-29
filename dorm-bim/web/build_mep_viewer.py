@@ -24,6 +24,9 @@ def ctx_mesh(g):
 src, fdefs, finst, OUT, SHA = sys.argv[1:6]
 EL = json.load(open(src))['elements']
 DEFS = json.load(open(fdefs))
+_cw = os.path.join(os.path.dirname(os.path.abspath(src)), 'cw_fit_defs.json')   # ข้อต่อน้ำดีแบบสวม (model.py เขียน, 29 พ.ย. 2569)
+if os.path.exists(_cw):
+    DEFS.update({k: dict(pos=v['pos'], idx=v['idx']) for k, v in json.load(open(_cw)).items()})
 INST = json.load(open(finst))
 FL = {1: 0.30, 2: 3.50, 3: 6.70, 4: 9.90, 5: 13.10}
 
