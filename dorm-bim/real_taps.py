@@ -106,9 +106,18 @@ def lavv():
 DEFS = {D_CTP: ctp_body(), D_CTPS: ctp_spout(), D_LAVV: lavv()}
 
 
-def frame(e):
+def _wall_end(e, pipe):
+    """ปลายชิ้นที่ติดผนัง = ปลายที่ใกล้ท่อน้ำดีที่มาต่อ (E-LV / E-CT2) ; คืน (จุดผนัง, จุดปลายในห้อง)"""
     g = e['geom']
-    d = np.array(g['p1'], float) - np.array(g['p0'], float)
+    a, b = np.array(g['p0'], float), np.array(g['p1'], float)
+    q = [np.array(pipe['geom'][k], float) for k in ('p0', 'p1')]
+    da = min(np.linalg.norm(a - x) for x in q)
+    db = min(np.linalg.norm(b - x) for x in q)
+    return (a, b) if da <= db else (b, a)
+
+
+def frame(w, r):
+    d = r - w
     d[2] = 0
     i = int(np.argmax(np.abs(d)))
     Xw = [0, 0, 0]
@@ -118,29 +127,35 @@ def frame(e):
 
 
 def convert(elements, ids=None):
-    """ids = ชุด id ห้องที่ให้เปลี่ยน (None = ทุกห้อง) ; คืน (DEFS, จำนวน)"""
+    """ids = ชุด id ที่ให้เปลี่ยน (None = ทุกห้อง) ; คืน (DEFS, จำนวน)"""
     byid = {e['id']: e for e in elements}
     cnt = {D_CTP: 0, D_CTPS: 0, D_LAVV: 0}
     for e in elements:
         eid = e['id']
         if ids is not None and eid not in ids:
             continue
-        if eid.endswith('-CW-CTP') or eid.endswith('-CW-LAVV'):
-            Xw, Yw = frame(e)
-            o = [round(float(v), 4) for v in e['geom']['p0']]
-            if eid.endswith('-CTP'):
-                e['fitting'] = {'def': D_CTP, 'origin': o, 'x': Xw, 'y': Yw, 'anchor': 'origin'}
-                s = byid.get(eid + '-S')
-                if s is not None:
-                    s['fitting'] = {'def': D_CTPS, 'origin': o, 'x': Xw, 'y': Yw, 'anchor': 'origin'}
-                    cnt[D_CTPS] += 1
-                cnt[D_CTP] += 1
-            else:
-                e['fitting'] = {'def': D_LAVV, 'origin': o, 'x': Xw, 'y': Yw, 'anchor': 'origin'}
-                e['material'] = 'BIM-สแตนเลส'
-                cnt[D_LAVV] += 1
-                hs = byid.get(eid[:-4] + 'LAVS')                                     # สายน้ำดีถัก: ต้นสายที่ปลายปากน้ำออกวาล์ว
-                if hs is not None:
-                    xo, zt = LAVV_OUT
-                    hs['geom']['p0'] = [round(o[0] + Xw[0] * xo, 4), round(o[1] + Xw[1] * xo, 4), round(o[2] + zt, 4)]
+        if not (eid.endswith('-CW-CTP') or eid.endswith('-CW-LAVV')):
+            continue
+        ctp = eid.endswith('-CTP')
+        pre = eid[:eid.rindex('-') + 1]
+        w, r = _wall_end(e, byid[pre + ('E-CT2' if ctp else 'E-LV')])
+        Xw, Yw = frame(w, r)
+        o = [round(float(v), 4) for v in w]
+        F = lambda dn: {'def': dn, 'origin': o, 'x': Xw, 'y': Yw, 'anchor': 'origin'}
+        if ctp:
+            e['fitting'] = F(D_CTP)
+            cnt[D_CTP] += 1
+            s = byid.get(eid + '-S')
+            if s is not None:
+                s['fitting'] = F(D_CTPS)
+                cnt[D_CTPS] += 1
+        else:
+            e['fitting'] = F(D_LAVV)
+            e['material'] = 'BIM-สแตนเลส'
+            cnt[D_LAVV] += 1
+            hs = byid.get(pre + 'LAVS')                      # สายน้ำดีถัก: ปลายด้านวาล์ว ย้ายไปที่ปลายปากน้ำออก (ชี้ขึ้น)
+            if hs is not None:
+                xo, zt = LAVV_OUT
+                k = min(('p0', 'p1'), key=lambda k: np.linalg.norm(np.array(hs['geom'][k], float) - r))
+                hs['geom'][k] = [round(o[0] + Xw[0] * xo, 4), round(o[1] + Xw[1] * xo, 4), round(o[2] + zt, 4)]
     return DEFS, cnt
