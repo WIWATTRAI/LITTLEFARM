@@ -43,6 +43,12 @@ h2 button{font:inherit;font-size:12px;font-weight:500;color:var(--accent);backgr
 .views{display:flex;gap:6px}
 .views button{flex:1;padding:7px 0;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);font:inherit;cursor:pointer}
 .views button:hover{border-color:var(--accent)}
+.orbit{display:flex;align-items:center;gap:8px;margin-top:8px}
+.orbit button{flex:none;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);font:inherit;cursor:pointer;white-space:nowrap}
+.orbit button:hover{border-color:var(--accent)}
+.orbit button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.orbit input{flex:1;min-width:0;accent-color:var(--accent)}
+.orbit .v{flex:none;width:52px;text-align:right;color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
 .slider{display:flex;align-items:center;gap:8px;padding:4px 2px 0 26px;color:var(--muted);font-size:12px}
 .slider input{flex:1;accent-color:var(--accent)}
 #view{flex:1;position:relative;background:var(--view)}
@@ -85,6 +91,11 @@ h2 button{font:inherit;font-size:12px;font-weight:500;color:var(--accent);backgr
       <h2>มุมมอง</h2>
       <div class="views">
         <button data-v="iso">3 มิติ</button><button data-v="top">แปลน</button><button data-v="front">ด้านหน้า</button><button data-v="side">ด้านข้าง</button>
+      </div>
+      <div class="orbit">
+        <button id="orbBtn" aria-pressed="false" title="หมุนมุมมองรอบจุดกึ่งกลางภาพอัตโนมัติ">หมุนอัตโนมัติ</button>
+        <input type="range" id="orbSpd" min="1" max="45" step="1" value="8" aria-label="ความเร็วหมุนอัตโนมัติ (องศาต่อวินาที)">
+        <span class="v" id="orbVal">8°/วิ</span>
       </div>
       <h2>ชั้น <button id="flAll">ทุกชั้น</button></h2>
       <div class="floors" id="floors"></div>
@@ -302,6 +313,17 @@ function setView(v){
 }
 document.querySelectorAll('.views button').forEach(b=>b.onclick=()=>setView(b.dataset.v));
 
+// ---------- หมุนอัตโนมัติ (Auto Orbit) รอบจุดกึ่งกลางภาพ ----------
+let orbOn=false, orbSpd=8;                 // องศาต่อวินาที
+$('#orbBtn').onclick=()=>{orbOn=!orbOn; $('#orbBtn').classList.toggle('on',orbOn); $('#orbBtn').setAttribute('aria-pressed',orbOn); $('#orbBtn').textContent=orbOn?'หยุดหมุน':'หมุนอัตโนมัติ'; need=true;};
+$('#orbSpd').oninput=e=>{orbSpd=+e.target.value; $('#orbVal').textContent=orbSpd+'°/วิ';};
+const _oa=new THREE.Vector3();
+function orbit(dt){
+  if(!orbOn) return false;
+  _oa.subVectors(camera.position,controls.target).applyAxisAngle(new THREE.Vector3(0,0,1),-orbSpd*Math.PI/180*dt);
+  camera.position.copy(controls.target).add(_oa); return true;
+}
+
 // ---------- เลือกชิ้นงาน ----------
 const ray=new THREE.Raycaster(); const ndc=new THREE.Vector2();
 let sel=null; let hl=null;
@@ -380,7 +402,7 @@ function keyMove(dt){
   return moved;
 }
 (function loop(){requestAnimationFrame(loop);const t=performance.now();const dt=Math.min((t-tPrev)/1000,0.1);tPrev=t;
-  const km=keyMove(dt);
+  const km=keyMove(dt)|orbit(dt);
   if(controls.update()||need||km){need=false;renderer.render(scene,camera);}})();
 })();
 </script>
